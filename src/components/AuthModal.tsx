@@ -1,217 +1,167 @@
-import React, { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Eye, EyeOff, X, Mail, Lock, User, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { authClient, signIn, signUp, useSession } from '@/lib/auth-client';
 
-type Mode = 'signin' | 'signup' | 'reset';
-
-type AuthModalProps = {
+export function AuthModal({
+  open = false,
+  onOpenChange = () => {},
+  defaultMode = 'signin',
+}: {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  defaultMode?: Mode;
-};
-
-type FormState = {
-  name: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
-};
-
-const initialForm: FormState = { name: '', email: '', password: '', confirmPassword: '' };
-
-const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-async function authRequest(endpoint: string, payload: Record<string, string>) {
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.message ?? 'Authentication request failed');
-  return data;
-}
-
-export function AuthModal({ open = false, onOpenChange = () => {}, defaultMode = 'signin' }: AuthModalProps) {
-  const [mode, setMode] = useState<Mode>(defaultMode);
-  const [form, setForm] = useState<FormState>(initialForm);
+  defaultMode?: 'signin' | 'signup';
+}) {
+  const session = useSession?.() ?? null;
+  const [mode, setMode] = useState<'signin' | 'signup'>(defaultMode);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
+  const [loading, setLoading] = useState(false);
 
-  const title = useMemo(() => {
-    if (mode === 'signup') return 'Create your account';
-    if (mode === 'reset') return 'Reset your password';
-    return 'Welcome back';
-  }, [mode]);
+  useEffect(() => {
+    if (open) setMode(defaultMode);
+  }, [open, defaultMode]);
 
-  const validate = () => {
-    const next: Partial<Record<keyof FormState, string>> = {};
-    if (!emailRegex.test(form.email.trim())) next.email = 'Enter a valid email address.';
-    if (mode !== 'reset' && form.password.trim().length < 8) next.password = 'Use at least 8 characters.';
-    if (mode === 'signup' && form.name.trim().length < 2) next.name = 'Enter your full name.';
-    if (mode === 'signup' && form.password !== form.confirmPassword) next.confirmPassword = 'Passwords do not match.';
-    setErrors(next);
-    return Object.keys(next).length === 0;
-  };
+  useEffect(() => {
+    if (session?.data?.user) onOpenChange(false);
+  }, [session, onOpenChange]);
+
+  const emailValid = useMemo(() => /^\S+@\S+\.\S+$/.test(email.trim()), [email]);
+  const strength = useMemo(() => {
+    const v = password ?? '';
+    return [v.length >= 8, /[A-Z]/.test(v), /[a-z]/.test(v), /\d/.test(v), /[^A-Za-z0-9]/.test(v)].filter(Boolean).length;
+  }, [password]);
+  const passwordValid = strength >= 3;
 
   const submit = async () => {
-    if (!validate()) return;
-    setPending(true);
+    if (!emailValid) return toast.error('Enter a valid email address.');
+    if (!passwordValid) return toast.error('Use a stronger password.');
+    setLoading(true);
     try {
-      const endpoint = mode === 'signin' ? '/api/auth/sign-in' : mode === 'signup' ? '/api/auth/sign-up' : '/api/auth/reset-password';
-      await authRequest(endpoint, {
-        name: form.name.trim(),
-        email: form.email.trim(),
-        password: form.password,
-        confirmPassword: form.confirmPassword,
-      });
-      toast.success(mode === 'reset' ? 'Reset link sent.' : mode === 'signup' ? 'Account created.' : 'Signed in successfully.');
+      const payload = { email: email.trim(), password };
+      const res = mode === 'signin' ? await signIn(payload) : await signUp(payload);
+      if ((res as any)?.error) throw new Error((res as any)?.error?.message ?? 'Authentication failed.');
+      toast.success(mode === 'signin' ? 'Welcome back.' : 'Account created.');
       onOpenChange(false);
-      setForm(initialForm);
-      setErrors({});
+      setEmail('');
+      setPassword('');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Something went wrong.');
     } finally {
-      setPending(false);
+      setLoading(false);
     }
   };
-
-  const fieldClass = 'w-full rounded-md border border-[#E8D8CA] bg-white px-4 py-3 text-sm text-[#4A2F25] outline-none transition focus:border-[#FF6F61]';
-  const labelClass = 'text-[11px] font-semibold uppercase tracking-[0.22em] text-[#806A5D]';
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px]" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,520px)] -translate-x-1/2 -translate-y-1/2">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,440px)] -translate-x-1/2 -translate-y-1/2 outline-none">
           <motion.div
             initial={{ opacity: 0, y: 18, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.98 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
-            className="overflow-hidden rounded-[24px] border border-[#E8D8CA] bg-[#FFF8F0] shadow-[0_24px_80px_rgba(74,47,37,0.18)]"
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="overflow-hidden rounded-[22px] border border-[#D9CFC5] bg-white shadow-[0_24px_80px_rgba(41,38,38,0.16)]"
           >
-            <div className="flex items-start justify-between border-b border-[#E8D8CA] px-6 py-5">
+            <div className="flex items-center justify-between border-b border-[#D9CFC5] px-5 py-4">
               <div className="min-w-0">
-                <Dialog.Title className="font-['Outfit'] text-2xl font-light tracking-tight text-[#4A2F25]">{title}</Dialog.Title>
-                <Dialog.Description className="mt-1 text-sm text-[#806A5D]">
-                  Secure access for orders, saved items, and faster checkout.
+                <Dialog.Title className="font-['Outfit'] text-lg font-medium tracking-tight text-[#292626]">
+                  {mode === 'signin' ? 'Sign in' : 'Create account'}
+                </Dialog.Title>
+                <Dialog.Description className="mt-1 text-sm text-[#6F625D]">
+                  Access your orders, wishlist, and saved checkout details.
                 </Dialog.Description>
               </div>
               <Dialog.Close asChild>
-                <button type="button" className="rounded-md p-2 text-[#806A5D] transition hover:bg-white hover:text-[#4A2F25]">
-                  <X className="h-5 w-5" />
+                <button
+                  type="button"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#D9CFC5] text-[#292626] transition hover:bg-[#FFF8F0]"
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
                 </button>
               </Dialog.Close>
             </div>
 
-            <div className="px-6 pt-5">
-              <div className="grid grid-cols-3 gap-2 rounded-md border border-[#E8D8CA] bg-white p-1">
-                {(['signin', 'signup', 'reset'] as Mode[]).map((item) => (
+            <div className="px-5 pt-5">
+              <div className="grid grid-cols-2 gap-2 rounded-md bg-[#FFF8F0] p-1">
+                {(['signin', 'signup'] as const).map((item) => (
                   <button
                     key={item}
                     type="button"
                     onClick={() => setMode(item)}
                     className={cn(
-                      'rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] transition',
-                      mode === item ? 'bg-[#FF6F61] text-black' : 'text-[#806A5D] hover:bg-[#FFF8F0]'
+                      'rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-widest transition',
+                      mode === item ? 'bg-white text-[#292626] shadow-sm' : 'text-[#6F625D]'
                     )}
                   >
-                    {item === 'signin' ? 'Sign in' : item === 'signup' ? 'Sign up' : 'Reset'}
+                    {item === 'signin' ? 'Sign in' : 'Sign up'}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="px-6 pb-6 pt-5">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={mode}
-                  initial={{ opacity: 0, x: 10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -10 }}
-                  transition={{ duration: 0.2 }}
-                  className="space-y-4"
-                >
-                  {mode === 'signup' && (
-                    <div>
-                      <label className={labelClass}>Name</label>
-                      <div className="mt-2 flex items-center gap-3">
-                        <User className="h-4 w-4 text-[#806A5D]" />
-                        <input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} className={cn(fieldClass, 'flex-1')} placeholder="Your name" />
-                      </div>
-                      {errors.name ? <p className="mt-1 text-xs text-red-600">{errors.name}</p> : null}
-                    </div>
-                  )}
+            <div className="space-y-4 px-5 py-5">
+              <label className="block">
+                <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-[#6F625D]">Email</span>
+                <div className="flex items-center gap-3 rounded-md border border-[#D9CFC5] bg-white px-4 py-3">
+                  <Mail className="h-4 w-4 shrink-0 text-[#6F625D]" />
+                  <input
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    type="email"
+                    autoComplete="email"
+                    className="w-full bg-transparent text-sm text-[#292626] outline-none placeholder:text-[#A79A93]"
+                    placeholder="you@example.com"
+                  />
+                </div>
+                {!emailValid && email.length > 0 ? <p className="mt-2 text-xs text-[#C93E35]">Please enter a valid email.</p> : null}
+              </label>
 
-                  <div>
-                    <label className={labelClass}>Email</label>
-                    <div className="mt-2 flex items-center gap-3">
-                      <Mail className="h-4 w-4 text-[#806A5D]" />
-                      <input value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} className={cn(fieldClass, 'flex-1')} placeholder="name@example.com" inputMode="email" autoComplete="email" />
-                    </div>
-                    {errors.email ? <p className="mt-1 text-xs text-red-600">{errors.email}</p> : null}
-                  </div>
-
-                  {mode !== 'reset' && (
-                    <div>
-                      <label className={labelClass}>Password</label>
-                      <div className="mt-2 flex items-center gap-3">
-                        <Lock className="h-4 w-4 text-[#806A5D]" />
-                        <input
-                          value={form.password}
-                          onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
-                          className={cn(fieldClass, 'flex-1')}
-                          placeholder="At least 8 characters"
-                          type={showPassword ? 'text' : 'password'}
-                          autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                        />
-                        <button type="button" onClick={() => setShowPassword((v) => !v)} className="rounded-md p-2 text-[#806A5D] transition hover:bg-[#FFF8F0] hover:text-[#4A2F25]">
-                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                      {errors.password ? <p className="mt-1 text-xs text-red-600">{errors.password}</p> : null}
-                    </div>
-                  )}
-
-                  {mode === 'signup' && (
-                    <div>
-                      <label className={labelClass}>Confirm password</label>
-                      <input
-                        value={form.confirmPassword}
-                        onChange={(e) => setForm((p) => ({ ...p, confirmPassword: e.target.value }))}
-                        className={cn(fieldClass, 'mt-2')}
-                        placeholder="Repeat password"
-                        type="password"
-                        autoComplete="new-password"
-                      />
-                      {errors.confirmPassword ? <p className="mt-1 text-xs text-red-600">{errors.confirmPassword}</p> : null}
-                    </div>
-                  )}
-
+              <label className="block">
+                <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-[#6F625D]">Password</span>
+                <div className="flex items-center gap-3 rounded-md border border-[#D9CFC5] bg-white px-4 py-3">
+                  <Lock className="h-4 w-4 shrink-0 text-[#6F625D]" />
+                  <input
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                    className="w-full bg-transparent text-sm text-[#292626] outline-none placeholder:text-[#A79A93]"
+                    placeholder="••••••••"
+                  />
                   <button
                     type="button"
-                    onClick={() => void submit()}
-                    disabled={pending}
-                    className="flex w-full items-center justify-center gap-2 rounded-md bg-[#FF6F61] px-4 py-3 text-xs font-semibold uppercase tracking-[0.22em] text-black transition hover:bg-[#E9564A] disabled:cursor-not-allowed disabled:opacity-60"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#6F625D] transition hover:bg-[#FFF8F0]"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
-                    {pending ? <RefreshCw className="h-4 w-4 animate-spin" /> : mode === 'reset' ? <CheckCircle2 className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                    {pending ? 'Please wait' : mode === 'reset' ? 'Send reset link' : mode === 'signup' ? 'Create account' : 'Sign in'}
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-3 text-xs text-[#6F625D]">
+                  <span>{strength < 3 ? 'Use 8+ chars with mixed characters.' : 'Password strength looks good.'}</span>
+                  <span>{strength}/5</span>
+                </div>
+              </label>
 
-                  <div className="flex items-center justify-between text-sm text-[#806A5D]">
-                    <button type="button" onClick={() => setMode(mode === 'signin' ? 'reset' : 'signin')} className="inline-flex items-center gap-1 font-medium text-[#4A2F25] transition hover:text-[#FF6F61]">
-                      <RefreshCw className="h-4 w-4" />
-                      {mode === 'signin' ? 'Forgot password?' : 'Back to sign in'}
-                    </button>
-                    <span className="text-xs uppercase tracking-[0.18em]">NDDN Store</span>
-                  </div>
-                </motion.div>
-              </AnimatePresence>
+              <button
+                type="button"
+                onClick={submit}
+                disabled={loading}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#E94F44] px-4 py-3 text-sm font-semibold uppercase tracking-widest text-black transition hover:bg-[#C93E35] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loading ? 'Please wait' : mode === 'signin' ? 'Sign in' : 'Create account'}
+              </button>
+
+              <p className="text-center text-xs leading-5 text-[#6F625D]">
+                By continuing, you agree to the store terms and privacy policy.
+              </p>
             </div>
           </motion.div>
         </Dialog.Content>

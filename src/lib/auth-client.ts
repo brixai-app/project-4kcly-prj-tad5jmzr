@@ -41,39 +41,76 @@ export const useSession = () => {
   return fallbackSessionState;
 };
 
-// Hybrid action helpers: work BOTH as callable functions (signIn({ email, password })) AND as namespace objects (signIn.email({ email, password }))
+// Hybrid action helpers with dynamic Proxy: resolves methods at call time
 const signInHandler = async (credsOrMethod: any, opts?: any) => {
   if (typeof credsOrMethod === 'string' && rawClient?.signIn?.[credsOrMethod]) {
     return rawClient.signIn[credsOrMethod](opts);
   }
   if (rawClient?.signIn?.email) {
-    return rawClient.signIn.email(credsOrMethod);
+    return rawClient.signIn.email(credsOrMethod, opts);
   }
   return { error: { message: 'Authentication server unavailable' } };
 };
-export const signIn = Object.assign(signInHandler, rawClient?.signIn);
+export const signIn = new Proxy(signInHandler, {
+  get(target: any, prop: string | symbol) {
+    if (prop in target) return target[prop];
+    if (prop === 'then' || prop === 'catch' || prop === 'finally' || typeof prop === 'symbol') return undefined;
+    if (rawClient?.signIn) {
+      const val = rawClient.signIn[prop];
+      if (val !== undefined) return val;
+    }
+    if (prop === 'email' || prop === 'social') {
+      return async () => ({ error: { message: 'Authentication server unavailable' } });
+    }
+    return undefined;
+  },
+});
 
 const signUpHandler = async (credsOrMethod: any, opts?: any) => {
   if (typeof credsOrMethod === 'string' && rawClient?.signUp?.[credsOrMethod]) {
     return rawClient.signUp[credsOrMethod](opts);
   }
   if (rawClient?.signUp?.email) {
-    return rawClient.signUp.email(credsOrMethod);
+    return rawClient.signUp.email(credsOrMethod, opts);
   }
   return { error: { message: 'Authentication server unavailable' } };
 };
-export const signUp = Object.assign(signUpHandler, rawClient?.signUp);
+export const signUp = new Proxy(signUpHandler, {
+  get(target: any, prop: string | symbol) {
+    if (prop in target) return target[prop];
+    if (prop === 'then' || prop === 'catch' || prop === 'finally' || typeof prop === 'symbol') return undefined;
+    if (rawClient?.signUp) {
+      const val = rawClient.signUp[prop];
+      if (val !== undefined) return val;
+    }
+    if (prop === 'email') {
+      return async () => ({ error: { message: 'Authentication server unavailable' } });
+    }
+    return undefined;
+  },
+});
 
 export const signOut = rawClient?.signOut ?? (async () => ({ success: true }));
 
 export const getSession = rawClient?.getSession ?? (async () => fallbackSessionState);
 
-export const authClient = rawClient || {
+const baseAuthClient = {
   signIn,
   signUp,
   signOut,
   useSession,
   getSession,
 };
+
+export const authClient: any = new Proxy(baseAuthClient, {
+  get(target: any, prop: string | symbol) {
+    if (prop in target) return target[prop];
+    if (prop === 'then' || prop === 'catch' || prop === 'finally' || typeof prop === 'symbol') return undefined;
+    if (rawClient) {
+      return rawClient[prop];
+    }
+    return undefined;
+  },
+});
 
 export default authClient;

@@ -1,263 +1,199 @@
 import { createClient, type Client } from '@libsql/client';
 
-type TableInfo = { name: string; count: number; isAuth: boolean };
-type TableData = { columns: string[]; rows: Record<string, unknown>[] };
+export const db: Client = createClient({ url: 'file:local.db' });
+export default db;
 
-const db: Client = createClient({ url: 'file:local.db' });
-
-const productSeed = [
+const products = [
   {
-    id: 'prod_01',
-    slug: 'cocoa-arc-linen-coat',
-    name: 'Cocoa Arc Linen Coat',
-    description: 'A fluid linen coat with sculpted shoulders and a soft drape for layered city dressing.',
-    category: 'Outerwear',
-    collection: 'Studio Spring',
-    gender: 'women',
-    price: 12990,
-    compareAtPrice: 15990,
+    slug: 'sunlit-tailored-shirt',
+    name: 'Sunlit Tailored Shirt',
+    description: 'A crisp, softly structured shirt with a fluid drape and editorial finish.',
+    price: 2499,
+    compareAtPrice: 3499,
     currency: 'INR',
-    rating: 4.8,
-    reviewCount: 128,
-    status: 'active',
-    featured: 1,
-    inStock: 1,
-    stock: 14,
-    sizes: 's,m,l,xl',
-    colors: 'Cocoa,Stone',
-    tags: 'linen,tailored,editorial',
-    images: JSON.stringify([{ url: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=1400&q=85', alt: 'Cocoa Arc Linen Coat', order: 1 }]),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'prod_02',
-    slug: 'sun-thread-poplin-shirt',
-    name: 'Sun Thread Poplin Shirt',
-    description: 'Crisp poplin with a relaxed silhouette and a bright, optimistic finish.',
     category: 'Shirts',
-    collection: 'Daily Rituals',
-    gender: 'unisex',
-    price: 4990,
-    compareAtPrice: 6490,
-    currency: 'INR',
-    rating: 4.7,
-    reviewCount: 84,
-    status: 'active',
+    collection: 'Core Edit',
+    color: 'Ivory',
+    sizes: JSON.stringify(['XS', 'S', 'M', 'L', 'XL']),
+    images: JSON.stringify([
+      { url: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=1400&q=85', alt: 'Model wearing a tailored shirt', order: 1 },
+      { url: 'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=800&q=80', alt: 'Editorial fashion detail', order: 2 },
+    ]),
+    gallery: JSON.stringify([
+      'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=1400&q=85',
+      'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=800&q=80',
+    ]),
     featured: 1,
-    inStock: 1,
-    stock: 22,
-    sizes: 'xs,s,m,l,xl',
-    colors: 'Cream,Yellow',
-    tags: 'poplin,shirt,lightweight',
-    images: JSON.stringify([{ url: 'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=1400&q=85', alt: 'Sun Thread Poplin Shirt', order: 1 }]),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'prod_03',
-    slug: 'teal-line-pleated-trouser',
-    name: 'Teal Line Pleated Trouser',
-    description: 'Sharp pleats and a clean taper designed for movement and polish.',
-    category: 'Trousers',
-    collection: 'Studio Spring',
-    gender: 'men',
-    price: 6990,
-    compareAtPrice: 8990,
-    currency: 'INR',
-    rating: 4.6,
-    reviewCount: 61,
-    status: 'active',
-    featured: 0,
     inStock: 1,
     stock: 18,
-    sizes: 's,m,l,xl,xxl',
-    colors: 'Teal,Charcoal',
-    tags: 'tailored,pleated,smart',
-    images: JSON.stringify([{ url: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?auto=format&fit=crop&w=1400&q=85', alt: 'Teal Line Pleated Trouser', order: 1 }]),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    rating: 4.8,
+    reviewCount: 42,
+    inventory: JSON.stringify({ sku: 'NDDN-SHIRT-001', variants: { Ivory: 18 } }),
   },
   {
-    id: 'prod_04',
-    slug: 'coral-bloom-knit-top',
-    name: 'Coral Bloom Knit Top',
-    description: 'A tactile knit with a soft hand-feel and a vivid coral tone.',
-    category: 'Knitwear',
-    collection: 'Warm Weather',
-    gender: 'women',
-    price: 3890,
-    compareAtPrice: 4990,
+    slug: 'aqua-pleat-trouser',
+    name: 'Aqua Pleat Trouser',
+    description: 'Relaxed tailoring with a sharp crease and a clean, elongated silhouette.',
+    price: 3299,
+    compareAtPrice: 4299,
     currency: 'INR',
-    rating: 4.9,
-    reviewCount: 142,
-    status: 'active',
+    category: 'Trousers',
+    collection: 'Studio Line',
+    color: 'Stone',
+    sizes: JSON.stringify(['S', 'M', 'L', 'XL']),
+    images: JSON.stringify([
+      { url: 'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=1400&q=85', alt: 'Tailored trousers in motion', order: 1 },
+      { url: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?auto=format&fit=crop&w=1400&q=85', alt: 'Fashion editorial portrait', order: 2 },
+    ]),
+    gallery: JSON.stringify([
+      'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=1400&q=85',
+      'https://images.unsplash.com/photo-1469334031218-e382a71b716b?auto=format&fit=crop&w=1400&q=85',
+    ]),
     featured: 1,
     inStock: 1,
-    stock: 31,
-    sizes: 'xs,s,m,l',
-    colors: 'Coral,Milk',
-    tags: 'knit,soft,bright',
-    images: JSON.stringify([{ url: 'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=800&q=80', alt: 'Coral Bloom Knit Top', order: 1 }]),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    stock: 12,
+    rating: 4.7,
+    reviewCount: 31,
+    inventory: JSON.stringify({ sku: 'NDDN-TRS-002', variants: { Stone: 12 } }),
   },
   {
-    id: 'prod_05',
-    slug: 'paper-fold-cotton-dress',
-    name: 'Paper Fold Cotton Dress',
-    description: 'An airy cotton dress with architectural folds and a graceful silhouette.',
-    category: 'Dresses',
-    collection: 'Daily Rituals',
-    gender: 'women',
-    price: 8990,
-    compareAtPrice: 10990,
+    slug: 'coral-arc-jacket',
+    name: 'Coral Arc Jacket',
+    description: 'A cropped layer with sculpted seams and a tactile, premium hand feel.',
+    price: 4999,
+    compareAtPrice: 6499,
     currency: 'INR',
-    rating: 4.8,
-    reviewCount: 97,
-    status: 'active',
+    category: 'Outerwear',
+    collection: 'Drop 01',
+    color: 'Coral',
+    sizes: JSON.stringify(['XS', 'S', 'M', 'L']),
+    images: JSON.stringify([
+      { url: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80', alt: 'Coral jacket editorial shot', order: 1 },
+      { url: 'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=800&q=80', alt: 'Fashion outerwear detail', order: 2 },
+    ]),
+    gallery: JSON.stringify([
+      'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=800&q=80',
+    ]),
+    featured: 1,
+    inStock: 1,
+    stock: 9,
+    rating: 4.9,
+    reviewCount: 18,
+    inventory: JSON.stringify({ sku: 'NDDN-JKT-003', variants: { Coral: 9 } }),
+  },
+  {
+    slug: 'yellow-loom-knit',
+    name: 'Yellow Loom Knit',
+    description: 'Lightweight knitwear with a soft texture and a bright seasonal tone.',
+    price: 2199,
+    compareAtPrice: 2899,
+    currency: 'INR',
+    category: 'Knitwear',
+    collection: 'Seasonal',
+    color: 'Sun',
+    sizes: JSON.stringify(['S', 'M', 'L']),
+    images: JSON.stringify([
+      { url: 'https://images.unsplash.com/photo-1533867617858-e7b97e060509?auto=format&fit=crop&w=800&q=80', alt: 'Yellow knitwear on model', order: 1 },
+      { url: 'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=800&q=80', alt: 'Textured knit close-up', order: 2 },
+    ]),
+    gallery: JSON.stringify([
+      'https://images.unsplash.com/photo-1533867617858-e7b97e060509?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=800&q=80',
+    ]),
     featured: 0,
     inStock: 1,
-    stock: 11,
-    sizes: 's,m,l',
-    colors: 'Cream,Sand',
-    tags: 'cotton,dress,flowing',
-    images: JSON.stringify([{ url: 'https://picsum.photos/seed/paper-fold-cotton-dress/1200/800', alt: 'Paper Fold Cotton Dress', order: 1 }]),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    stock: 22,
+    rating: 4.6,
+    reviewCount: 27,
+    inventory: JSON.stringify({ sku: 'NDDN-KNT-004', variants: { Sun: 22 } }),
+  },
+  {
+    slug: 'aqua-canvas-bag',
+    name: 'Aqua Canvas Bag',
+    description: 'A compact carryall with durable canvas, clean hardware, and a modern profile.',
+    price: 1799,
+    compareAtPrice: 2299,
+    currency: 'INR',
+    category: 'Accessories',
+    collection: 'Utility',
+    color: 'Aqua',
+    sizes: JSON.stringify(['One Size']),
+    images: JSON.stringify([
+      { url: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=80', alt: 'Canvas bag accessory shot', order: 1 },
+      { url: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=1400&q=85', alt: 'Lifestyle fashion accessory context', order: 2 },
+    ]),
+    gallery: JSON.stringify([
+      'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=1400&q=85',
+    ]),
+    featured: 0,
+    inStock: 1,
+    stock: 30,
+    rating: 4.5,
+    reviewCount: 14,
+    inventory: JSON.stringify({ sku: 'NDDN-BAG-005', variants: { Aqua: 30 } }),
+  },
+  {
+    slug: 'charcoal-pleated-dress',
+    name: 'Charcoal Pleated Dress',
+    description: 'An elegant pleated silhouette with movement, depth, and a refined finish.',
+    price: 4599,
+    compareAtPrice: 5999,
+    currency: 'INR',
+    category: 'Dresses',
+    collection: 'Evening',
+    color: 'Charcoal',
+    sizes: JSON.stringify(['XS', 'S', 'M', 'L']),
+    images: JSON.stringify([
+      { url: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?auto=format&fit=crop&w=1400&q=85', alt: 'Pleated dress editorial image', order: 1 },
+      { url: 'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=1400&q=85', alt: 'Runway-inspired fashion image', order: 2 },
+    ]),
+    gallery: JSON.stringify([
+      'https://images.unsplash.com/photo-1469334031218-e382a71b716b?auto=format&fit=crop&w=1400&q=85',
+      'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=1400&q=85',
+    ]),
+    featured: 1,
+    inStock: 1,
+    stock: 7,
+    rating: 4.9,
+    reviewCount: 36,
+    inventory: JSON.stringify({ sku: 'NDDN-DRS-006', variants: { Charcoal: 7 } }),
   },
 ];
 
-const schemaStatements = [
-  `CREATE TABLE IF NOT EXISTS products (
-    id TEXT PRIMARY KEY,
-    slug TEXT UNIQUE NOT NULL,
-    name TEXT NOT NULL,
-    description TEXT,
-    category TEXT,
-    collection TEXT,
-    gender TEXT,
-    price INTEGER NOT NULL,
-    compareAtPrice INTEGER,
-    currency TEXT DEFAULT 'INR',
-    rating REAL,
-    reviewCount INTEGER,
-    status TEXT DEFAULT 'active',
-    featured INTEGER DEFAULT 0,
-    inStock INTEGER DEFAULT 1,
-    stock INTEGER DEFAULT 0,
-    sizes TEXT,
-    colors TEXT,
-    tags TEXT,
-    images TEXT,
-    createdAt TEXT,
-    updatedAt TEXT
-  )`,
-  `CREATE TABLE IF NOT EXISTS orders (
-    id TEXT PRIMARY KEY,
-    customerId TEXT,
-    items TEXT NOT NULL,
-    subtotal REAL NOT NULL,
-    shipping REAL DEFAULT 0,
-    tax REAL DEFAULT 0,
-    discount REAL DEFAULT 0,
-    total REAL NOT NULL,
-    currency TEXT DEFAULT 'INR',
-    status TEXT NOT NULL,
-    paymentStatus TEXT,
-    shippingAddress TEXT,
-    billingAddress TEXT,
-    createdAt TEXT,
-    updatedAt TEXT
-  )`,
-  `CREATE TABLE IF NOT EXISTS user (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    email TEXT UNIQUE NOT NULL,
-    emailVerified INTEGER,
-    image TEXT,
-    createdAt TEXT,
-    updatedAt TEXT
-  )`,
-  `CREATE TABLE IF NOT EXISTS session (
-    id TEXT PRIMARY KEY,
-    expiresAt TEXT NOT NULL,
-    token TEXT UNIQUE NOT NULL,
-    createdAt TEXT,
-    updatedAt TEXT,
-    ipAddress TEXT,
-    userAgent TEXT,
-    userId TEXT NOT NULL
-  )`,
-  `CREATE TABLE IF NOT EXISTS account (
-    id TEXT PRIMARY KEY,
-    accountId TEXT NOT NULL,
-    providerId TEXT NOT NULL,
-    userId TEXT NOT NULL,
-    accessToken TEXT,
-    refreshToken TEXT,
-    idToken TEXT,
-    accessTokenExpiresAt TEXT,
-    refreshTokenExpiresAt TEXT,
-    scope TEXT,
-    password TEXT,
-    createdAt TEXT,
-    updatedAt TEXT
-  )`,
-  `CREATE TABLE IF NOT EXISTS verification (
-    id TEXT PRIMARY KEY,
-    identifier TEXT NOT NULL,
-    value TEXT NOT NULL,
-    expiresAt TEXT NOT NULL,
-    createdAt TEXT,
-    updatedAt TEXT
-  )`,
-];
-
-const run = async (sql: string, args: unknown[] = []) => {
-  await db.execute({ sql, args });
-};
-
-export const initializeDatabase = async () => {
-  for (const statement of schemaStatements) await run(statement);
-  const existing = await db.execute({ sql: 'SELECT COUNT(*) as count FROM products' });
-  const count = Number(existing?.rows?.[0]?.count ?? 0);
-  if (count === 0) {
-    for (const product of productSeed) {
-      await run(
-        `INSERT INTO products (id, slug, name, description, category, collection, gender, price, compareAtPrice, currency, rating, reviewCount, status, featured, inStock, stock, sizes, colors, tags, images, createdAt, updatedAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          product.id, product.slug, product.name, product.description, product.category, product.collection, product.gender,
-          product.price, product.compareAtPrice, product.currency, product.rating, product.reviewCount, product.status,
-          product.featured, product.inStock, product.stock, product.sizes, product.colors, product.tags, product.images,
-          product.createdAt, product.updatedAt,
-        ],
-      );
+export async function initializeDatabase() {
+  await db.execute(`CREATE TABLE IF NOT EXISTS products (
+    id TEXT PRIMARY KEY, slug TEXT UNIQUE NOT NULL, name TEXT NOT NULL, description TEXT, price INTEGER NOT NULL,
+    compareAtPrice INTEGER, currency TEXT DEFAULT 'INR', category TEXT, collection TEXT, color TEXT,
+    sizes TEXT, images TEXT NOT NULL, gallery TEXT, featured INTEGER DEFAULT 0, inStock INTEGER DEFAULT 1,
+    stock INTEGER DEFAULT 0, rating REAL DEFAULT 0, reviewCount INTEGER DEFAULT 0, inventory TEXT,
+    createdAt TEXT DEFAULT CURRENT_TIMESTAMP, updatedAt TEXT DEFAULT CURRENT_TIMESTAMP
+  )`);
+  await db.execute(`CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, productId TEXT NOT NULL, userId TEXT, userName TEXT, rating INTEGER NOT NULL, title TEXT, body TEXT, createdAt TEXT DEFAULT CURRENT_TIMESTAMP)`);
+  await db.execute(`CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, userId TEXT, email TEXT, items TEXT NOT NULL, subtotal REAL NOT NULL, shipping REAL NOT NULL, tax REAL NOT NULL, total REAL NOT NULL, status TEXT DEFAULT 'pending', createdAt TEXT DEFAULT CURRENT_TIMESTAMP, updatedAt TEXT DEFAULT CURRENT_TIMESTAMP)`);
+  await db.execute(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT, email TEXT UNIQUE, image TEXT, createdAt TEXT DEFAULT CURRENT_TIMESTAMP, updatedAt TEXT DEFAULT CURRENT_TIMESTAMP)`);
+  await db.execute(`CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, userId TEXT NOT NULL, expiresAt INTEGER NOT NULL, token TEXT UNIQUE NOT NULL, createdAt TEXT DEFAULT CURRENT_TIMESTAMP, updatedAt TEXT DEFAULT CURRENT_TIMESTAMP)`);
+  await db.execute(`CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, userId TEXT NOT NULL, provider TEXT NOT NULL, providerAccountId TEXT NOT NULL, accessToken TEXT, refreshToken TEXT, idToken TEXT, expiresAt INTEGER, createdAt TEXT DEFAULT CURRENT_TIMESTAMP, updatedAt TEXT DEFAULT CURRENT_TIMESTAMP)`);
+  await db.execute(`CREATE TABLE IF NOT EXISTS verification (id TEXT PRIMARY KEY, identifier TEXT NOT NULL, value TEXT NOT NULL, expiresAt INTEGER NOT NULL, createdAt TEXT DEFAULT CURRENT_TIMESTAMP)`);
+  const existing = await db.execute(`SELECT COUNT(*) as count FROM products`);
+  if ((existing.rows?.[0]?.count ?? 0) === 0) {
+    for (const p of products) {
+      await db.execute({
+        sql: `INSERT INTO products (id, slug, name, description, price, compareAtPrice, currency, category, collection, color, sizes, images, gallery, featured, inStock, stock, rating, reviewCount, inventory) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [crypto.randomUUID(), p.slug, p.name, p.description, p.price, p.compareAtPrice, p.currency, p.category, p.collection, p.color, p.sizes, p.images, p.gallery, p.featured, p.inStock, p.stock, p.rating, p.reviewCount, p.inventory],
+      });
     }
   }
-};
+}
 
-export const inspectTables = async (): Promise<TableInfo[]> => {
-  const tables = ['products', 'orders', 'user', 'session', 'account', 'verification'];
-  const result: TableInfo[] = [];
-  for (const name of tables) {
-    const rows = await db.execute({ sql: `SELECT COUNT(*) as count FROM ${name}` });
-    result.push({ name, count: Number(rows?.rows?.[0]?.count ?? 0), isAuth: ['user', 'session', 'account', 'verification'].includes(name) });
-  }
-  return result;
-};
+export async function inspectTables() {
+  const res = await db.execute(`SELECT name FROM sqlite_master WHERE type='table' ORDER BY name`);
+  return res.rows ?? [];
+}
 
-export const getTableData = async (tableName: string): Promise<TableData> => {
-  const allowlist = new Set(['products', 'orders', 'user', 'session', 'account', 'verification']);
-  if (!allowlist.has(tableName)) return { columns: [], rows: [] };
-  const info = await db.execute({ sql: `PRAGMA table_info(${tableName})` });
-  const columns = (info?.rows ?? []).map((row) => String((row as Record<string, unknown>)?.name ?? ''));
-  const data = await db.execute({ sql: `SELECT * FROM ${tableName} ORDER BY rowid DESC LIMIT 100` });
-  return { columns, rows: (data?.rows ?? []) as Record<string, unknown>[] };
-};
-
-await initializeDatabase();
-
-export { db };
-export default db;
+export async function getTableData(tableName = 'products') {
+  const safe = ['products', 'reviews', 'orders', 'users', 'sessions', 'accounts', 'verification'].includes(tableName) ? tableName : 'products';
+  const res = await db.execute(`SELECT * FROM ${safe} ORDER BY createdAt DESC`);
+  return res.rows ?? [];
+}

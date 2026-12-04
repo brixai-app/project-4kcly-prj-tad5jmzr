@@ -3,7 +3,7 @@ import { memoryAdapter } from 'better-auth/adapters/memory';
 import { db } from './db';
 
 export const auth = betterAuth({
-  baseURL: typeof process !== 'undefined' && process.env?.BETTER_AUTH_URL ? process.env.BETTER_AUTH_URL : undefined,
+  baseURL: typeof process !== 'undefined' && process.env?.BETTER_AUTH_URL ? process.env.BETTER_AUTH_URL : 'http://localhost:5173',
   secret: 'brix-dev-secret-key-32-characters-long',
   trustedOrigins: [
     'http://localhost:*',
@@ -50,6 +50,19 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
+    password: {
+      hash: async (password: string) => {
+        const msgUint8 = new TextEncoder().encode(password + ':brix_salt');
+        const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+        return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+      },
+      verify: async ({ hash, password }: { hash: string; password: string }) => {
+        const msgUint8 = new TextEncoder().encode(password + ':brix_salt');
+        const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+        const computed = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+        return computed === hash;
+      }
+    }
   },
   user: {
     additionalFields: {

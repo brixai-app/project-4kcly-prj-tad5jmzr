@@ -1,245 +1,194 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ChevronDown, Filter, RefreshCw, Search, Sliders } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { ChevronDown, Filter, Search, Sliders, Sparkles } from 'lucide-react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { cn } from '@/lib/utils';
+import type { FilterState, PaginatedResponse, Product } from '@/types';
 import ProductCard from '@/components/ProductCard';
-import ProductDetailModal from '@/components/ProductDetailModal';
-import type { FilterState, Product, SortOption } from '@/types';
 
-type Props = { className?: string };
-
-const sortOptions: { value: SortOption; label: string }[] = [
-  { value: 'featured', label: 'Featured' },
-  { value: 'newest', label: 'Newest' },
-  { value: 'price-asc', label: 'Price: Low to High' },
-  { value: 'price-desc', label: 'Price: High to Low' },
-  { value: 'rating', label: 'Top Rated' },
-];
-
-const normalizeProduct = (item: any): Product => ({
-  id: String(item?.id ?? crypto.randomUUID()),
-  slug: String(item?.slug ?? item?.name ?? 'product').toLowerCase().replace(/\s+/g, '-'),
-  name: String(item?.name ?? item?.title ?? 'Untitled Product'),
-  description: item?.description ?? '',
-  category: item?.category ?? '',
-  collection: item?.collection ?? '',
-  gender: item?.gender,
-  price: Number(item?.price ?? 0),
-  compareAtPrice: item?.compareAtPrice != null ? Number(item?.compareAtPrice) : undefined,
-  currency: item?.currency ?? 'INR',
-  rating: item?.rating != null ? Number(item?.rating) : undefined,
-  reviewCount: item?.reviewCount != null ? Number(item?.reviewCount) : undefined,
-  status: item?.status ?? 'active',
-  featured: Boolean(item?.featured),
-  inStock: item?.inStock ?? Number(item?.stock ?? 0) > 0,
-  stock: Number(item?.stock ?? 0),
-  sizes: Array.isArray(item?.sizes) ? item.sizes : [],
-  colors: Array.isArray(item?.colors) ? item.colors : [],
-  tags: Array.isArray(item?.tags) ? item.tags : [],
-  images: Array.isArray(item?.images)
-    ? item.images.map((img: any, index: number) => ({
-        id: String(img?.id ?? `${item?.id ?? index}-${index}`),
-        url: String(img?.url ?? ''),
-        alt: String(img?.alt ?? item?.name ?? 'Product image'),
-        order: Number(img?.order ?? index),
-      })).filter((img: any) => img.url)
-    : [],
-  variants: Array.isArray(item?.variants)
-    ? item.variants.map((variant: any, index: number) => ({
-        id: String(variant?.id ?? `${item?.id ?? index}-variant-${index}`),
-        label: String(variant?.label ?? 'Default'),
-        size: variant?.size,
-        color: variant?.color,
-        sku: variant?.sku,
-        price: variant?.price != null ? Number(variant.price) : undefined,
-        stock: variant?.stock != null ? Number(variant.stock) : undefined,
-        isDefault: Boolean(variant?.isDefault),
-      }))
-    : [],
-  createdAt: item?.createdAt,
-  updatedAt: item?.updatedAt,
-});
-
-export function ShopPage({ className = '' }: Props) {
+export function ShopPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [products, setProducts] = useState<Product[]>([]);
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('');
-  const [sort, setSort] = useState<SortOption>('featured');
-  const [visibleCount, setVisibleCount] = useState(12);
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState(searchParams.get('q') ?? '');
+  const [sortBy, setSortBy] = useState<FilterState['sortBy']>('featured');
+  const [page, setPage] = useState(1);
+  const pageSize = 12;
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     const load = async () => {
       setLoading(true);
+      setError('');
       try {
-        const res = await fetch('/api/products');
+        const res = await fetch('/api/products', { signal: controller.signal });
         const json = await res.json();
-        const raw = Array.isArray(json?.data) ? json.data : Array.isArray(json?.products) ? json.products : Array.isArray(json) ? json : [];
-        if (active) setProducts(raw.map(normalizeProduct));
-      } catch {
-        if (active) setProducts([]);
+        const payload = (json?.data ?? json) as PaginatedResponse<Product> | Product[] | { products?: Product[]; items?: Product[] };
+        const list = Array.isArray(payload)
+          ? payload
+          : Array.isArray((payload as PaginatedResponse<Product>)?.data)
+            ? (payload as PaginatedResponse<Product>).data
+            : Array.isArray((payload as { products?: Product[] })?.products)
+              ? (payload as { products?: Product[] }).products ?? []
+              : Array.isArray((payload as { items?: Product[] })?.items)
+                ? (payload as { items?: Product[] }).items ?? []
+                : [];
+        setProducts(list.filter(Boolean));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Unable to load products.');
       } finally {
-        if (active) setLoading(false);
+        setLoading(false);
       }
     };
     load();
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, []);
 
-  const categories = useMemo(() => {
-    const set = new Set<string>();
-    products.forEach((p) => {
-      const value = String(p.category ?? '').trim();
-      if (value) set.add(value);
-    });
-    return ['All', ...Array.from(set)];
-  }, [products]);
+  useEffect(() => {
+    const q = searchParams.get('q') ?? '';
+    setQuery(q);
+  }, [searchParams]);
 
-  const filtered = useMemo(() => {
+  const normalized = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = products.filter((p) => {
-      const matchesQuery =
-        !q ||
-        [p.name, p.description, p.category, p.collection, ...(p.tags ?? [])].some((v) => String(v ?? '').toLowerCase().includes(q));
-      const matchesCategory = !category || category === 'All' || String(p.category ?? '').toLowerCase() === category.toLowerCase();
-      return matchesQuery && matchesCategory;
+    return products.filter((p) => {
+      const haystack = [p.name, p.description, p.category, p.collection, p.color].filter(Boolean).join(' ').toLowerCase();
+      return !q || haystack.includes(q);
+    }).sort((a, b) => {
+      if (sortBy === 'price-asc') return (a.price ?? 0) - (b.price ?? 0);
+      if (sortBy === 'price-desc') return (b.price ?? 0) - (a.price ?? 0);
+      if (sortBy === 'rating') return (b.rating ?? 0) - (a.rating ?? 0);
+      if (sortBy === 'newest') return new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime();
+      return Number(!!b.featured) - Number(!!a.featured) || new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime();
     });
-    list.sort((a, b) => {
-      if (sort === 'price-asc') return (a.price ?? 0) - (b.price ?? 0);
-      if (sort === 'price-desc') return (b.price ?? 0) - (a.price ?? 0);
-      if (sort === 'rating') return (b.rating ?? 0) - (a.rating ?? 0);
-      if (sort === 'newest') return new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime();
-      return Number(Boolean(b.featured)) - Number(Boolean(a.featured));
-    });
-    return list;
-  }, [products, query, category, sort]);
+  }, [products, query, sortBy]);
 
-  const visibleProducts = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
+  const totalPages = Math.max(1, Math.ceil(normalized.length / pageSize));
+  const visible = normalized.slice((page - 1) * pageSize, page * pageSize);
 
   useEffect(() => {
-    setVisibleCount(12);
-  }, [query, category, sort]);
+    setPage(1);
+  }, [query, sortBy]);
 
-  const handleQuickAdd = (product: Product) => setSelectedProduct(product);
-  const handlePreview = (product: Product) => setSelectedProduct(product);
+  const categories = useMemo(() => Array.from(new Set(products.map((p) => p.category?.trim()).filter(Boolean) as string[])).slice(0, 8), [products]);
 
-  const filterState: FilterState = {
-    query,
-    categories: category ? [category] : [],
-    collections: [],
-    sizes: [],
-    colors: [],
-    sort,
-    onlyInStock: false,
-    featuredOnly: false,
+  const applySearch = () => {
+    const next = new URLSearchParams(searchParams);
+    if (query.trim()) next.set('q', query.trim());
+    else next.delete('q');
+    setSearchParams(next, { replace: true });
   };
 
   return (
-    <div className={`bg-[#FFF8F0] text-[#4A2F25] ${className}`}>
-      <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-4 rounded-[24px] border border-[#E8D8CA] bg-white p-4 shadow-[0_18px_60px_rgba(74,47,37,0.06)] sm:p-5">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div className="min-w-0">
-              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.28em] text-[#806A5D]">
-                <Sparkles className="h-4 w-4 text-[#FF6F61]" />
-                NDDN Store
-              </p>
-              <h1 className="mt-2 text-3xl font-light tracking-tight sm:text-4xl">Shop the latest drop</h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-[#806A5D]">
-                Curated silhouettes, tactile essentials, and editorial pieces with a warm, modern finish.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <label className="flex min-w-0 items-center gap-2 rounded-md border border-[#E8D8CA] bg-[#FFF8F0] px-3 py-2">
-                <Search className="h-4 w-4 shrink-0 text-[#806A5D]" />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search products"
-                  className="min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-[#806A5D]"
-                />
-              </label>
-              <div className="flex items-center gap-2 rounded-md border border-[#E8D8CA] bg-[#FFF8F0] px-3 py-2">
-                <Sliders className="h-4 w-4 shrink-0 text-[#806A5D]" />
-                <select
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as SortOption)}
-                  className="bg-transparent text-sm outline-none"
-                >
-                  {sortOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="h-4 w-4 text-[#806A5D]" />
-              </div>
-            </div>
+    <div className="bg-[#FFF8F0] text-[#292626]">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#6F625D]">Shop</p>
+            <h1 className="mt-2 font-[Outfit] text-4xl font-light tracking-tight sm:text-5xl">Editorial essentials, live and shoppable.</h1>
           </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2 rounded-[22px] border border-[#D9CFC5] bg-white px-4 py-3">
+              <Search className="h-4 w-4 text-[#6F625D]" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applySearch()} placeholder="Search products" className="w-56 bg-transparent text-sm outline-none placeholder:text-[#6F625D] sm:w-72" />
+            </div>
+            <button onClick={applySearch} className="inline-flex items-center justify-center gap-2 rounded-md bg-[#E94F44] px-4 py-3 text-xs font-semibold uppercase tracking-widest text-black transition hover:bg-[#C93E35]">
+              <Search className="h-4 w-4" />
+              Search
+            </button>
+          </div>
+        </div>
 
-          <div className="flex flex-wrap gap-2">
-            {categories.map((item) => (
-              <button
-                key={item}
-                onClick={() => setCategory(item)}
-                className={`min-w-0 rounded-md border px-3 py-2 text-xs font-semibold uppercase tracking-widest transition ${
-                  category === item || (!category && item === 'All')
-                    ? 'border-[#FF6F61] bg-[#FF6F61] text-black'
-                    : 'border-[#E8D8CA] bg-white text-[#4A2F25] hover:border-[#FF6F61]'
-                }`}
-              >
-                <span className="block truncate">{item}</span>
+        <div className="mb-6 flex flex-col gap-3 rounded-[22px] border border-[#D9CFC5] bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 flex-wrap gap-2">
+            {categories.map((category) => (
+              <button key={category} onClick={() => setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set('q', category); return next; }, { replace: true })} className="min-w-0 rounded-md border border-[#D9CFC5] px-3 py-2 text-xs font-semibold uppercase tracking-widest text-[#292626] transition hover:border-[#E94F44] hover:text-[#E94F44]">
+                <span className="block truncate">{category}</span>
               </button>
             ))}
           </div>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <p className="text-sm text-[#806A5D]">
-            {loading ? 'Loading products…' : `${filtered.length} products`}
-          </p>
-          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.24em] text-[#806A5D]">
-            <Filter className="h-4 w-4" />
-            {filterState.query ? 'Filtered' : 'All items'}
-          </p>
-        </div>
-
-        <motion.div layout className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {visibleProducts.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              onPreview={handlePreview}
-              onQuickAdd={handleQuickAdd}
-            />
-          ))}
-        </motion.div>
-
-        {!loading && visibleCount < filtered.length && (
-          <div className="mt-8 flex justify-center">
-            <button
-              onClick={() => setVisibleCount((count) => count + 12)}
-              className="inline-flex items-center gap-2 rounded-md border border-[#E8D8CA] bg-white px-5 py-3 text-xs font-semibold uppercase tracking-widest text-[#4A2F25] transition hover:border-[#FF6F61] hover:text-[#FF6F61]"
-            >
-              Load more
-              <ChevronDown className="h-4 w-4" />
+          <div className="flex items-center gap-3">
+            <button onClick={() => { setQuery(''); setSearchParams({}, { replace: true }); }} className="inline-flex items-center gap-2 rounded-md border border-[#D9CFC5] px-3 py-2 text-xs font-semibold uppercase tracking-widest text-[#292626] transition hover:border-[#E94F44] hover:text-[#E94F44]">
+              <RefreshCw className="h-4 w-4" />
+              Reset
             </button>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <button className="inline-flex items-center gap-2 rounded-md border border-[#D9CFC5] px-3 py-2 text-xs font-semibold uppercase tracking-widest text-[#292626] transition hover:border-[#E94F44] hover:text-[#E94F44]">
+                  <Sliders className="h-4 w-4" />
+                  Sort
+                  <ChevronDown className="h-4 w-4" />
+                </button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content className="z-50 min-w-44 rounded-[22px] border border-[#D9CFC5] bg-white p-2 shadow-lg">
+                  {(['featured', 'newest', 'price-asc', 'price-desc', 'rating'] as const).map((opt) => (
+                    <DropdownMenu.Item key={opt} onSelect={() => setSortBy(opt)} className={cn('cursor-pointer rounded-md px-3 py-2 text-sm outline-none transition hover:bg-[#FFF8F0]', sortBy === opt && 'bg-[#FFF8F0]')}>
+                      {opt.replace('-', ' ')}
+                    </DropdownMenu.Item>
+                  ))}
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
           </div>
-        )}
-      </section>
+        </div>
 
-      <ProductDetailModal
-        open={Boolean(selectedProduct)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedProduct(null);
-        }}
-        product={selectedProduct}
-      />
+        <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <aside className="rounded-[22px] border border-[#D9CFC5] bg-white p-4">
+            <div className="mb-4 flex items-center gap-2">
+              <Filter className="h-4 w-4 text-[#E94F44]" />
+              <h2 className="min-w-0 text-sm font-semibold uppercase tracking-widest">Filters</h2>
+            </div>
+            <div className="flex flex-col gap-2.5">
+              <Link to="/shop" className="rounded-md border border-[#D9CFC5] px-3 py-2 text-sm text-[#292626] transition hover:border-[#E94F44] hover:text-[#E94F44]">All products</Link>
+              {categories.map((category) => (
+                <button key={category} onClick={() => setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set('q', category); return next; }, { replace: true })} className="min-w-0 rounded-md border border-[#D9CFC5] px-3 py-2 text-left text-sm text-[#292626] transition hover:border-[#E94F44] hover:text-[#E94F44]">
+                  <span className="block truncate">{category}</span>
+                </button>
+              ))}
+            </div>
+          </aside>
+
+          <section>
+            {loading ? (
+              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => <div key={i} className="aspect-[3/4] animate-pulse rounded-[22px] border border-[#D9CFC5] bg-white" />)}
+              </div>
+            ) : error ? (
+              <div className="rounded-[22px] border border-[#D9CFC5] bg-white p-8 text-center">
+                <p className="text-sm text-[#6F625D]">{error}</p>
+              </div>
+            ) : visible.length ? (
+              <>
+                <motion.div layout className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                  {visible.map((product) => <ProductCard key={product.id} product={product} />)}
+                </motion.div>
+                <div className="mt-8 flex items-center justify-between gap-3">
+                  <p className="text-sm text-[#6F625D]">Page {page} of {totalPages}</p>
+                  <div className="flex items-center gap-2">
+                    <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-md border border-[#D9CFC5] px-3 py-2 text-xs font-semibold uppercase tracking-widest disabled:opacity-40">
+                      Prev
+                    </button>
+                    <button disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="rounded-md border border-[#D9CFC5] px-3 py-2 text-xs font-semibold uppercase tracking-widest disabled:opacity-40">
+                      Next
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="rounded-[22px] border border-[#D9CFC5] bg-white p-10 text-center">
+                <p className="text-lg font-medium">No products found.</p>
+                <p className="mt-2 text-sm text-[#6F625D]">Try a different search or clear filters.</p>
+                <button onClick={() => { setQuery(''); setSearchParams({}, { replace: true }); }} className="mt-5 inline-flex items-center justify-center rounded-md bg-[#E94F44] px-4 py-3 text-xs font-semibold uppercase tracking-widest text-black hover:bg-[#C93E35]">
+                  Clear search
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
