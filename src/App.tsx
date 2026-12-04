@@ -1,73 +1,73 @@
-import React, { useMemo, useState } from "react";
-import { HashRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { Toaster } from "sonner";
-import { AnimatePresence, motion } from "framer-motion";
-import { Header } from "./components/Header";
-import { Footer } from "./components/Footer";
-import { CartDrawer } from "./components/CartDrawer";
-import { AuthModal } from "./components/AuthModal";
-import { CartProvider } from "./context/CartContext";
-import Home from "./pages/Home";
-import ShopPage from "./pages/ShopPage";
-import ProductDetailPage from "./pages/ProductDetailPage";
-import CheckoutPage from "./pages/CheckoutPage";
-import DashboardPage from "./pages/DashboardPage";
-import { ShoppingCart, User } from 'lucide-react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Toaster } from 'sonner';
+import Header from '@/components/Header';
+import Footer from '@/components/Footer';
+import CartDrawer from '@/components/CartDrawer';
+import AuthModal from '@/components/AuthModal';
+import { CartProvider } from '@/context/CartContext';
+import Home from '@/pages/Home';
+import ShopPage from '@/pages/ShopPage';
+import ProductDetailPage from '@/pages/ProductDetailPage';
+import { CartPage, CheckoutPage, DashboardPage, LoginPage } from '@/pages/CommercePages';
 
 function AppShell() {
   const location = useLocation();
-  const [cartOpen, setCartOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
-  const defaultTab = useMemo(() => (location.pathname?.includes("login") ? "signin" : "signin"), [location.pathname]);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+
+  useEffect(() => {
+    const onOpenAuth = (event: Event) => {
+      const detail = (event as CustomEvent<{ mode?: 'signin' | 'signup' }>).detail;
+      setAuthMode(detail?.mode ?? 'signin');
+      setAuthOpen(true);
+    };
+    window.addEventListener('nddn:auth-open', onOpenAuth as EventListener);
+    return () => window.removeEventListener('nddn:auth-open', onOpenAuth as EventListener);
+  }, []);
+
+  const pageKey = useMemo(() => location.pathname, [location.pathname]);
 
   return (
-    <div className="min-h-screen bg-[#F9F7F6] text-[#211E1D]">
-      <Header className="sticky top-0 z-40" />
-      <main className="min-h-[calc(100vh-8rem)]">
+    <div className="min-h-screen bg-[#FFF8F0] text-[#4A2F25]">
+      <Header />
+      <main className="relative">
         <AnimatePresence mode="wait">
           <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0, y: 10 }}
+            key={pageKey}
+            initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.28, ease: "easeOut" }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.35, ease: 'easeOut' }}
+            className="min-h-[calc(100vh-0px)]"
           >
-            <Routes location={location}>
-              <Route path="/" element={<Home />} />
-              <Route path="/shop" element={<ShopPage />} />
-              <Route path="/products" element={<ShopPage />} />
-              <Route path="/products/:id" element={<ProductDetailPage />} />
-              <Route path="/cart" element={<Navigate to="/shop" replace />} />
-              <Route path="/checkout" element={<CheckoutPage />} />
-              <Route path="/auth" element={<Navigate to="/login" replace />} />
-              <Route path="/login" element={<Navigate to="/" replace />} />
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            <Suspense
+              fallback={
+                <div className="flex min-h-[60vh] items-center justify-center px-6 py-20 text-sm uppercase tracking-[0.24em] text-[#806A5D]">
+                  Loading
+                </div>
+              }
+            >
+              <Routes location={location}>
+                <Route path="/" element={<Home />} />
+                <Route path="/products" element={<ShopPage />} />
+                <Route path="/shop" element={<ShopPage />} />
+                <Route path="/products/:id" element={<ProductDetailPage />} />
+                <Route path="/cart" element={<CartPage />} />
+                <Route path="/checkout" element={<CheckoutPage />} />
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
           </motion.div>
         </AnimatePresence>
       </main>
       <Footer />
-      <CartDrawer open={cartOpen} onOpenChange={setCartOpen} />
-      <AuthModal open={authOpen} onOpenChange={setAuthOpen} defaultTab={defaultTab} />
-      <div className="fixed bottom-4 right-4 z-40 flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={() => setAuthOpen(true)}
-          className="inline-flex items-center gap-2 border border-[#CFC4BA] bg-white px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#211E1D] shadow-sm transition hover:border-[#8B0000] hover:text-[#8B0000]"
-        >
-          <User className="h-4 w-4" />
-          Account
-        </button>
-        <button
-          type="button"
-          onClick={() => setCartOpen(true)}
-          className="inline-flex items-center gap-2 border border-[#8B0000] bg-[#8B0000] px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-white shadow-sm transition hover:bg-[#680000]"
-        >
-          <ShoppingCart className="h-4 w-4" />
-          Cart
-        </button>
-      </div>
+      <CartDrawer />
+      <AuthModal open={authOpen} onOpenChange={setAuthOpen} defaultMode={authMode} />
+      <Toaster position="top-right" richColors closeButton toastOptions={{ style: { background: '#FFFFFF', color: '#4A2F25', border: '1px solid #E8D8CA' } }} />
     </div>
   );
 }
@@ -77,7 +77,6 @@ export function App() {
     <HashRouter>
       <CartProvider>
         <AppShell />
-        <Toaster richColors position="top-right" />
       </CartProvider>
     </HashRouter>
   );

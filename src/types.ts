@@ -1,120 +1,185 @@
-export type Category = {
-  id: string;
-  name: string;
-  slug: string;
-};
+export type ProductStatus = 'draft' | 'active' | 'archived';
+export type OrderStatus = 'pending' | 'paid' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+export type PaymentStatus = 'unpaid' | 'authorized' | 'paid' | 'refunded' | 'failed';
+export type SortOption = 'featured' | 'newest' | 'price-asc' | 'price-desc' | 'rating';
+export type Gender = 'women' | 'men' | 'unisex' | 'kids';
+export type Size = 'xs' | 's' | 'm' | 'l' | 'xl' | 'xxl' | string;
+export type CurrencyCode = 'INR' | 'USD' | 'EUR' | string;
 
-export type Product = {
+export interface ProductVariant {
   id: string;
-  name: string;
+  label: string;
+  size?: Size;
+  color?: string;
+  sku?: string;
+  price?: number;
+  stock?: number;
+  isDefault?: boolean;
+}
+
+export interface ProductImage {
+  id?: string;
+  url: string;
+  alt?: string;
+  order?: number;
+}
+
+export interface Product {
+  id: string;
   slug: string;
-  description: string;
+  name: string;
+  description?: string;
+  category?: string;
+  collection?: string;
+  gender?: Gender;
   price: number;
-  currency: string;
-  category: Category;
-  image: string;
-  gallery?: string[];
-  sizes?: string[];
-  colors?: string[];
-  featured?: boolean;
-  inStock?: boolean;
+  compareAtPrice?: number;
+  currency?: CurrencyCode;
   rating?: number;
   reviewCount?: number;
-};
+  status?: ProductStatus;
+  featured?: boolean;
+  inStock?: boolean;
+  stock?: number;
+  sizes?: Size[];
+  colors?: string[];
+  tags?: string[];
+  images?: ProductImage[];
+  variants?: ProductVariant[];
+  createdAt?: string;
+  updatedAt?: string;
+}
 
-export type Review = {
+export interface NormalizedProduct extends Product {
+  title: string;
+  imageUrl: string;
+  imageAlt: string;
+  priceLabel: string;
+  compareAtPriceLabel?: string;
+  isOnSale: boolean;
+  isNew: boolean;
+  availableSizes: Size[];
+  availableColors: string[];
+}
+
+export interface CartItem {
   id: string;
-  productId: string;
-  author: string;
-  rating: number;
-  title?: string;
-  body: string;
-  createdAt: string;
-};
-
-export type CartItem = {
-  productId: string;
-  product: Product;
-  quantity: number;
-  size?: string;
-  color?: string;
-};
-
-export type OrderItem = {
   productId: string;
   name: string;
+  slug?: string;
+  imageUrl: string;
+  price: number;
+  currency?: CurrencyCode;
+  quantity: number;
+  size?: Size;
+  color?: string;
+  variantId?: string;
+  stock?: number;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  avatarUrl?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Address {
+  line1: string;
+  line2?: string;
+  city: string;
+  state?: string;
+  postalCode?: string;
+  country: string;
+}
+
+export interface OrderItem {
+  id: string;
+  productId: string;
+  name: string;
+  imageUrl?: string;
   price: number;
   quantity: number;
-  size?: string;
+  size?: Size;
   color?: string;
-  image?: string;
-};
+  variantId?: string;
+}
 
-export type Order = {
+export interface Order {
   id: string;
-  userId?: string;
-  email: string;
+  customerId?: string;
+  customer?: Customer;
   items: OrderItem[];
   subtotal: number;
-  shipping: number;
+  shipping?: number;
+  tax?: number;
+  discount?: number;
   total: number;
-  status: "pending" | "paid" | "fulfilled" | "cancelled";
-  createdAt: string;
-};
+  currency?: CurrencyCode;
+  status: OrderStatus;
+  paymentStatus?: PaymentStatus;
+  shippingAddress?: Address;
+  billingAddress?: Address;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
-export type FilterState = {
+export interface FilterState {
   query: string;
-  category: string;
-  minPrice: number;
-  maxPrice: number;
-  sortBy: "featured" | "newest" | "price-asc" | "price-desc";
-  sizes: string[];
+  categories: string[];
+  collections: string[];
+  sizes: Size[];
   colors: string[];
-};
+  minPrice?: number;
+  maxPrice?: number;
+  sort: SortOption;
+  onlyInStock: boolean;
+  featuredOnly: boolean;
+}
 
-export type CheckoutForm = {
-  fullName: string;
-  email: string;
-  phone: string;
-  addressLine1: string;
-  addressLine2?: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  country: string;
-  paymentMethod: "card" | "cod";
-};
-
-export type ApiResponse<T> = {
+export interface ApiResponse<T> {
   data: T;
   message?: string;
-};
+  success: boolean;
+}
 
-export type ProductsResponse = ApiResponse<Product[]>;
-export type ProductResponse = ApiResponse<Product>;
-export type ReviewsResponse = ApiResponse<Review[]>;
-export type OrdersResponse = ApiResponse<Order[]>;
-export type OrderResponse = ApiResponse<Order>;
+export interface PaginatedResponse<T> {
+  data: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
 
-export type CreateReviewPayload = {
-  productId: string;
-  author: string;
-  rating: number;
-  title?: string;
-  body: string;
-};
+export interface ProductListPayload {
+  products: Product[];
+  filters?: Partial<FilterState>;
+}
 
-export type CreateOrderPayload = {
+export interface ProductDetailPayload {
+  product: Product;
+  relatedProducts?: Product[];
+}
+
+export interface CartPayload {
+  items: CartItem[];
+  subtotal: number;
+  total: number;
+  currency?: CurrencyCode;
+}
+
+export interface OrderPayload {
+  order: Order;
+}
+
+export interface AuthUserPayload {
+  id: string;
+  name: string;
   email: string;
-  items: OrderItem[];
-  shippingAddress: CheckoutForm;
-  paymentMethod: CheckoutForm["paymentMethod"];
-};
+  avatarUrl?: string;
+}
 
-export type AuthPayload = {
-  email: string;
-  password: string;
-  name?: string;
-};
-
-export default {};
+export default Product;

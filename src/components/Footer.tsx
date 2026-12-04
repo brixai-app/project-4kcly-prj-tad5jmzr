@@ -1,115 +1,145 @@
-import React, { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowRight, Mail, MapPin, Phone, Instagram, Linkedin, Twitter, Youtube } from 'lucide-react';
-import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { ArrowRight, Github, Instagram, Linkedin, Mail, Phone, Twitter } from 'lucide-react';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
-export function Footer({ className = "" }: { className?: string }) {
-  const [email, setEmail] = useState("");
-  const year = useMemo(() => new Date().getFullYear(), []);
+export function Footer({ className = '' }: { className?: string }) {
+  const [email, setEmail] = React.useState('');
+  const [loading, setLoading] = React.useState(false);
 
-  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+  const submitNewsletter = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const value = email.trim();
     if (!value || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      toast.error("Please enter a valid email address.");
+      toast.error('Please enter a valid email address.');
       return;
     }
-    toast.success("You’re subscribed to NDDN Store updates.");
-    setEmail("");
+    setLoading(true);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      toast.success('You are on the list. Welcome to NDDN.');
+      setEmail('');
+    } finally {
+      setLoading(false);
+    }
   };
 
+  const linkClass = 'text-sm text-[#806A5D] transition-colors hover:text-[#4A2F25]';
+  const titleClass = 'text-xs font-semibold uppercase tracking-[0.22em] text-[#4A2F25]';
+
   return (
-    <footer className={cn("border-t border-[#CFC4BA] bg-[#F9F7F6] text-[#211E1D]", className)}>
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:px-8">
-        <div className="lg:col-span-4">
-          <p className="font-['Bodoni_Moda'] text-3xl leading-none tracking-tight">NDDN Store</p>
-          <p className="mt-4 max-w-sm text-sm leading-6 text-[#665F5B]">
-            An editorial fashion destination shaped by quiet luxury, precise tailoring, and verified photography.
-          </p>
-          <div className="mt-6 flex flex-col gap-2 text-sm text-[#665F5B]">
-            <div className="flex items-start gap-2">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-              <span className="min-w-0 break-words">New Delhi, India</span>
+    <footer className={cn('border-t border-[#E8D8CA] bg-[#FFF8F0]', className)}>
+      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="grid gap-10 lg:grid-cols-[1.2fr_0.8fr]">
+          <div className="space-y-8">
+            <div className="max-w-xl space-y-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#FF6F61]">NDDN Store</p>
+              <h2 className="font-[Outfit] text-3xl font-light tracking-tight text-[#4A2F25] sm:text-4xl">
+                Crafted fashion with warm texture, sharp tailoring, and joyful movement.
+              </h2>
+              <p className="max-w-lg text-sm leading-6 text-[#806A5D]">
+                NDDN Store curates elevated essentials and statement pieces with a tactile, editorial point of view.
+                Designed for fluid dressing, thoughtful details, and a storefront that feels as considered as the clothes.
+              </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Phone className="h-4 w-4 shrink-0" />
-              <a className="transition-colors hover:text-[#8B0000]" href="tel:+911234567890">
-                +91 12345 67890
-              </a>
-            </div>
-            <div className="flex items-center gap-2">
-              <Mail className="h-4 w-4 shrink-0" />
-              <a className="transition-colors hover:text-[#8B0000]" href="mailto:care@nddnstore.com">
-                care@nddnstore.com
-              </a>
-            </div>
-          </div>
-        </div>
 
-        <div className="grid gap-8 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-2">
-          <div>
-            <h2 className="text-xs font-semibold uppercase tracking-[0.24em] text-[#665F5B]">Customer Care</h2>
-            <ul className="mt-4 space-y-3 text-sm text-[#211E1D]">
-              <li><Link className="transition-colors hover:text-[#8B0000]" to="/shop">Shop Collection</Link></li>
-              <li><Link className="transition-colors hover:text-[#8B0000]" to="/checkout">Checkout</Link></li>
-              <li><a className="transition-colors hover:text-[#8B0000]" href="#top">Shipping & Returns</a></li>
-              <li><a className="transition-colors hover:text-[#8B0000]" href="#top">Size Guide</a></li>
-            </ul>
+            <div className="grid gap-6 sm:grid-cols-3">
+              <div className="space-y-3">
+                <p className={titleClass}>Customer Care</p>
+                <div className="flex flex-col gap-2">
+                  <Link to="/shop" className={linkClass}>Shop latest drop</Link>
+                  <Link to="/account" className={linkClass}>My account</Link>
+                  <Link to="/orders" className={linkClass}>Orders & returns</Link>
+                  <Link to="/help" className={linkClass}>Size guide</Link>
+                </div>
+              </div>
+              <div className="space-y-3">
+                <p className={titleClass}>Shipping</p>
+                <div className="flex flex-col gap-2">
+                  <Link to="/shipping" className={linkClass}>Delivery information</Link>
+                  <Link to="/returns" className={linkClass}>Return policy</Link>
+                  <Link to="/privacy" className={linkClass}>Privacy policy</Link>
+                  <Link to="/terms" className={linkClass}>Terms of service</Link>
+                </div>
+              </div>
+              <div className="space-y-3">
+                <p className={titleClass}>Social</p>
+                <div className="flex flex-col gap-2">
+                  <a href="https://instagram.com" target="_blank" rel="noreferrer" className={linkClass}>Instagram</a>
+                  <a href="https://twitter.com" target="_blank" rel="noreferrer" className={linkClass}>Twitter</a>
+                  <a href="https://linkedin.com" target="_blank" rel="noreferrer" className={linkClass}>LinkedIn</a>
+                  <a href="https://github.com" target="_blank" rel="noreferrer" className={linkClass}>Github</a>
+                </div>
+              </div>
+            </div>
           </div>
-          <div>
-            <h2 className="text-xs font-semibold uppercase tracking-[0.24em] text-[#665F5B]">Information</h2>
-            <ul className="mt-4 space-y-3 text-sm text-[#211E1D]">
-              <li><a className="transition-colors hover:text-[#8B0000]" href="#top">About NDDN</a></li>
-              <li><a className="transition-colors hover:text-[#8B0000]" href="#top">Privacy Policy</a></li>
-              <li><a className="transition-colors hover:text-[#8B0000]" href="#top">Terms of Service</a></li>
-              <li><a className="transition-colors hover:text-[#8B0000]" href="#top">Contact</a></li>
-            </ul>
-          </div>
-        </div>
 
-        <div className="lg:col-span-3">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.24em] text-[#665F5B]">Newsletter</h2>
-          <p className="mt-4 text-sm leading-6 text-[#665F5B]">
-            Receive collection notes, launch alerts, and private access to new drops.
-          </p>
-          <form onSubmit={submit} className="mt-5 flex gap-2">
-            <input
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              type="email"
-              autoComplete="email"
-              placeholder="Email address"
-              className="min-w-0 flex-1 border border-[#CFC4BA] bg-white px-3 py-3 text-sm text-[#211E1D] outline-none transition focus:border-[#8B0000]"
-            />
-            <button
-              type="submit"
-              className="inline-flex items-center gap-2 border border-[#8B0000] bg-[#8B0000] px-4 py-3 text-xs font-semibold uppercase tracking-[0.24em] text-white transition-colors hover:bg-[#680000]"
+          <div className="space-y-6">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.4 }}
+              transition={{ duration: 0.5 }}
+              className="rounded-[24px] border border-[#E8D8CA] bg-white p-6 shadow-[0_18px_50px_rgba(74,47,37,0.06)]"
             >
-              Join <ArrowRight className="h-4 w-4" />
-            </button>
-          </form>
-          <div className="mt-6 flex items-center gap-4 text-[#665F5B]">
-            <a className="transition-colors hover:text-[#8B0000]" href="https://instagram.com" target="_blank" rel="noreferrer">
-              <Instagram className="h-5 w-5" />
-            </a>
-            <a className="transition-colors hover:text-[#8B0000]" href="https://twitter.com" target="_blank" rel="noreferrer">
-              <Twitter className="h-5 w-5" />
-            </a>
-            <a className="transition-colors hover:text-[#8B0000]" href="https://linkedin.com" target="_blank" rel="noreferrer">
-              <Linkedin className="h-5 w-5" />
-            </a>
-            <a className="transition-colors hover:text-[#8B0000]" href="https://youtube.com" target="_blank" rel="noreferrer">
-              <Youtube className="h-5 w-5" />
-            </a>
+              <p className={titleClass}>Newsletter</p>
+              <p className="mt-3 text-sm leading-6 text-[#806A5D]">
+                Get early access to new arrivals, editorial edits, and private offers.
+              </p>
+              <form onSubmit={submitNewsletter} className="mt-5 flex flex-col gap-3 sm:flex-row">
+                <label className="sr-only" htmlFor="footer-email">Email address</label>
+                <input
+                  id="footer-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email address"
+                  className="min-w-0 flex-1 rounded-md border border-[#E8D8CA] bg-[#FFF8F0] px-4 py-3 text-sm text-[#4A2F25] outline-none transition focus:border-[#FF6F61]"
+                />
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex items-center justify-center gap-2 rounded-md bg-[#FF6F61] px-4 py-3 text-xs font-semibold uppercase tracking-[0.22em] text-black transition hover:bg-[#E9564A] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {loading ? 'Joining...' : 'Join'}
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </form>
+            </motion.div>
+
+            <div className="rounded-[24px] border border-[#E8D8CA] bg-[#FFFFFF] p-6">
+              <p className={titleClass}>Contact</p>
+              <div className="mt-4 flex flex-col gap-3 text-sm text-[#806A5D]">
+                <a href="mailto:hello@nddn.store" className="inline-flex items-center gap-3 transition hover:text-[#4A2F25]">
+                  <Mail className="h-4 w-4 text-[#FF6F61]" /> hello@nddn.store
+                </a>
+                <a href="tel:+911234567890" className="inline-flex items-center gap-3 transition hover:text-[#4A2F25]">
+                  <Phone className="h-4 w-4 text-[#FF6F61]" /> +91 12345 67890
+                </a>
+              </div>
+              <div className="mt-5 flex items-center gap-3">
+                <a href="https://instagram.com" target="_blank" rel="noreferrer" className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#E8D8CA] text-[#4A2F25] transition hover:border-[#FF6F61] hover:text-[#FF6F61]">
+                  <Instagram className="h-4 w-4" />
+                </a>
+                <a href="https://twitter.com" target="_blank" rel="noreferrer" className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#E8D8CA] text-[#4A2F25] transition hover:border-[#FF6F61] hover:text-[#FF6F61]">
+                  <Twitter className="h-4 w-4" />
+                </a>
+                <a href="https://github.com" target="_blank" rel="noreferrer" className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#E8D8CA] text-[#4A2F25] transition hover:border-[#FF6F61] hover:text-[#FF6F61]">
+                  <Github className="h-4 w-4" />
+                </a>
+                <a href="https://linkedin.com" target="_blank" rel="noreferrer" className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#E8D8CA] text-[#4A2F25] transition hover:border-[#FF6F61] hover:text-[#FF6F61]">
+                  <Linkedin className="h-4 w-4" />
+                </a>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="border-t border-[#CFC4BA]">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 text-xs uppercase tracking-[0.22em] text-[#665F5B] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <p>© {year} NDDN Store</p>
-          <p>Luxury fashion, editorially curated.</p>
+        <div className="mt-12 flex flex-col gap-4 border-t border-[#E8D8CA] pt-6 text-xs uppercase tracking-[0.22em] text-[#806A5D] sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} NDDN Store. All rights reserved.</p>
+          <p>Warm cream canvases. Coral accents. Editorial motion.</p>
         </div>
       </div>
     </footer>

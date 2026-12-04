@@ -1,14 +1,16 @@
 export type BrixApiClientOptions = {
   baseUrl?: string;
   fetchImpl?: typeof fetch;
+  getAuthToken?: () => string | null | Promise<string | null>;
   defaultHeaders?: HeadersInit;
   onUnauthorized?: () => void;
 };
 
-export type BrixApiRequestOptions = Omit<RequestInit, "body"> & {
+export type BrixApiRequestOptions = Omit<RequestInit, "body" | "headers"> & {
+  headers?: HeadersInit;
   body?: unknown;
   query?: Record<string, string | number | boolean | null | undefined>;
-  parseAs?: "json" | "text" | "blob" | "arrayBuffer" | "response";
+  signal?: AbortSignal;
 };
 
 export class BrixApiError extends Error {
@@ -16,8 +18,9 @@ export class BrixApiError extends Error {
   readonly statusText: string;
   readonly url: string;
   readonly method: string;
-  readonly details: unknown;
-  readonly response?: Response;
+  readonly code?: string;
+  readonly details?: unknown;
+  readonly responseBody?: unknown;
 
   constructor(params: {
     message: string;
@@ -25,8 +28,9 @@ export class BrixApiError extends Error {
     statusText: string;
     url: string;
     method: string;
+    code?: string;
     details?: unknown;
-    response?: Response;
+    responseBody?: unknown;
   }) {
     super(params.message);
     this.name = "BrixApiError";
@@ -34,32 +38,24 @@ export class BrixApiError extends Error {
     this.statusText = params.statusText;
     this.url = params.url;
     this.method = params.method;
+    this.code = params.code;
     this.details = params.details;
-    this.response = params.response;
-    Object.setPrototypeOf(this, BrixApiError.prototype);
-  }
-
-  get isUnauthorized() {
-    return this.status === 401;
-  }
-
-  get isForbidden() {
-    return this.status === 403;
-  }
-
-  get isNotFound() {
-    return this.status === 404;
-  }
-
-  get isServerError() {
-    return this.status >= 500;
+    this.responseBody = params.responseBody;
   }
 }
+
+type BrixApiClient = {
+  request<T = unknown>(path: string, options?: BrixApiRequestOptions): Promise<T>;
+  get<T = unknown>(path: string, options?: Omit<BrixApiRequestOptions, "body" | "method">): Promise<T>;
+  post<T = unknown>(path: string, body?: unknown, options?: Omit<BrixApiRequestOptions, "body" | "method">): Promise<T>;
+  put<T = unknown>(path: string, body?: unknown, options?: Omit<BrixApiRequestOptions, "body" | "method">): Promise<T>;
+  patch<T = unknown>(path: string, body?: unknown, options?: Omit<BrixApiRequestOptions, "body" | "method">): Promise<T>;
+  delete<T = unknown>(path: string, options?: Omit<BrixApiRequestOptions, "body" | "method">): Promise<T>;
+};
 
 const isAbsoluteUrl = (value: string) => /^https?:\/\//i.test(value);
 
 const joinUrl = (baseUrl: string, path: string) => {
-  if (!baseUrl) return path;
   if (isAbsoluteUrl(path)) return path;
   const normalizedBase = baseUrl.replace(/\/+$/, "");
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
@@ -77,92 +73,75 @@ const buildQueryString = (query?: BrixApiRequestOptions["query"]) => {
   return qs ? `?${qs}` : "";
 };
 
-const isFormData = (value: unknown): value is FormData =>
-  typeof FormData !== "undefined" && value instanceof FormData;
-
-const isBlob = (value: unknown): value is Blob =>
-  typeof Blob !== "undefined" && value instanceof Blob;
-
-const isArrayBuffer = (value: unknown): value is ArrayBuffer =>
-  typeof ArrayBuffer !== "undefined" && value instanceof ArrayBuffer;
-
-const isURLSearchParams = (value: unknown): value is URLSearchParams =>
-  typeof URLSearchParams !== "undefined" && value instanceof URLSearchParams;
-
-const normalizeBody = (body: unknown): BodyInit | undefined => {
-  if (body === undefined || body === null) return undefined;
-  if (
-    typeof body === "string" ||
-    isFormData(body) ||
-    isBlob(body) ||
-    isArrayBuffer(body) ||
-    isURLSearchParams(body)
-  ) {
-    return body as BodyInit;
-  }
-  if (body instanceof ReadableStream) return body as unknown as BodyInit;
-  return JSON.stringify(body);
+const isJsonLike = (value: unknown) => {
+  if (value === null) return true;
+  if (typeof value !== "object") return false;
+  if (value instanceof FormData) return false;
+  if (value instanceof Blob) return false;
+  if (value instanceof ArrayBuffer) return false;
+  if (ArrayBuffer.isView(value)) return false;
+  if (value instanceof URLSearchParams) return false;
+  return true;
 };
 
-const parseResponse = async (response: Response, parseAs: NonNullable<BrixApiRequestOptions["parseAs"]>) => {
-  switch (parseAs) {
-    case "response":
-      return response;
-    case "text":
-      return response.text();
-    case "blob":
-      return response.blob();
-    case "arrayBuffer":
-      return response.arrayBuffer();
-    case "json":
-    default: {
-      const contentType = response.headers.get("content-type") ?? "";
-      if (response.status === 204 || response.status === 205) return null;
-      if (contentType.includes("application/json") || contentType.includes("+json")) {
-        return response.json();
-      }
-      const text = await response.text();
-      if (!text) return null;
-      try {
-        return JSON.parse(text);
-      } catch {
-        return text;
-      }
-    }
-  }
-};
-
-const extractErrorDetails = async (response: Response) => {
-  const contentType = response.headers.get("content-type") ?? "";
+const safeParseJson = async (response: Response) => {
+  const text = await response.text();
+  if (!text) return null;
   try {
-    if (contentType.includes("application/json") || contentType.includes("+json")) {
-      return await response.json();
-    }
-    const text = await response.text();
-    return text || undefined;
+    return JSON.parse(text);
   } catch {
-    return undefined;
+    return text;
   }
 };
 
-export function createBrixApiClient(options: BrixApiClientOptions = {}) {
-  const baseUrl = options.baseUrl ?? "";
-  const fetchImpl = options.fetchImpl ?? fetch.bind(globalThis);
+const getErrorMessage = (status: number, statusText: string, body: unknown) => {
+  if (body && typeof body === "object") {
+    const maybeMessage = (body as { message?: unknown; error?: unknown; detail?: unknown }).message;
+    if (typeof maybeMessage === "string" && maybeMessage.trim()) return maybeMessage;
+    const maybeError = (body as { error?: unknown }).error;
+    if (typeof maybeError === "string" && maybeError.trim()) return maybeError;
+    const maybeDetail = (body as { detail?: unknown }).detail;
+    if (typeof maybeDetail === "string" && maybeDetail.trim()) return maybeDetail;
+  }
+  return `Request failed with status ${status}${statusText ? ` ${statusText}` : ""}`;
+};
 
-  const request = async <T = unknown>(
-    path: string,
-    requestOptions: BrixApiRequestOptions = {}
-  ): Promise<T> => {
-    const url = `${joinUrl(baseUrl, path)}${buildQueryString(requestOptions.query)}`;
-    const headers = new Headers(options.defaultHeaders ?? {});
-    const inputHeaders = new Headers(requestOptions.headers ?? {});
-    inputHeaders.forEach((value, key) => headers.set(key, value));
+export const createBrixApiClient = (options: BrixApiClientOptions = {}): BrixApiClient => {
+  const baseUrl = options.baseUrl ?? (typeof process !== "undefined" ? process.env.NEXT_PUBLIC_API_BASE_URL ?? "" : "");
+  const fetchImpl = options.fetchImpl ?? fetch;
 
+  const request = async <T = unknown>(path: string, requestOptions: BrixApiRequestOptions = {}): Promise<T> => {
     const method = (requestOptions.method ?? "GET").toUpperCase();
-    const body = normalizeBody(requestOptions.body);
+    const url = `${joinUrl(baseUrl, path)}${buildQueryString(requestOptions.query)}`;
 
-    if (body !== undefined && !headers.has("content-type") && !(body instanceof FormData)) {
-      headers.set("content-type", "application/json");
+    const headers = new Headers(options.defaultHeaders ?? {});
+    const requestHeaders = new Headers(requestOptions.headers ?? {});
+    requestHeaders.forEach((value, key) => headers.set(key, value));
+
+    const token = options.getAuthToken ? await options.getAuthToken() : null;
+    if (token && !headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    let body: BodyInit | undefined;
+    const rawBody = requestOptions.body;
+
+    if (rawBody !== undefined) {
+      if (
+        typeof rawBody === "string" ||
+        rawBody instanceof FormData ||
+        rawBody instanceof Blob ||
+        rawBody instanceof ArrayBuffer ||
+        ArrayBuffer.isView(rawBody) ||
+        rawBody instanceof URLSearchParams
+      ) {
+        body = rawBody as BodyInit;
+      } else if (isJsonLike(rawBody)) {
+        if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+        body = JSON.stringify(rawBody);
+      } else {
+        body = String(rawBody);
+      }
     }
 
     const response = await fetchImpl(url, {
@@ -172,14 +151,24 @@ export function createBrixApiClient(options: BrixApiClientOptions = {}) {
       body,
     });
 
-    if (!response.ok) {
-      const details = await extractErrorDetails(response);
-      const message =
-        (typeof details === "object" && details && "message" in details && typeof (details as { message?: unknown }).message === "string"
-          ? (details as { message: string }).message
-          : `${response.status} ${response.statusText}`) || "Request failed";
+    if (response.status === 401 && options.onUnauthorized) {
+      options.onUnauthorized();
+    }
 
-      if (response.status === 401) options.onUnauthorized?.();
+    const contentType = response.headers.get("content-type") ?? "";
+    const responseBody =
+      response.status === 204
+        ? null
+        : contentType.includes("application/json")
+          ? await safeParseJson(response)
+          : await response.text();
+
+    if (!response.ok) {
+      const message = getErrorMessage(response.status, response.statusText, responseBody);
+      const code =
+        responseBody && typeof responseBody === "object" && typeof (responseBody as { code?: unknown }).code === "string"
+          ? (responseBody as { code: string }).code
+          : undefined;
 
       throw new BrixApiError({
         message,
@@ -187,26 +176,38 @@ export function createBrixApiClient(options: BrixApiClientOptions = {}) {
         statusText: response.statusText,
         url,
         method,
-        details,
-        response,
+        code,
+        details: responseBody,
+        responseBody,
       });
     }
 
-    const parseAs = requestOptions.parseAs ?? "json";
-    return (await parseResponse(response, parseAs)) as T;
+    return responseBody as T;
   };
 
-  return {
-    request,
-    get: <T = unknown>(path: string, requestOptions: Omit<BrixApiRequestOptions, "method" | "body"> = {}) =>
-      request<T>(path, { ...requestOptions, method: "GET" }),
-    post: <T = unknown>(path: string, body?: unknown, requestOptions: Omit<BrixApiRequestOptions, "method" | "body"> = {}) =>
-      request<T>(path, { ...requestOptions, method: "POST", body }),
-    put: <T = unknown>(path: string, body?: unknown, requestOptions: Omit<BrixApiRequestOptions, "method" | "body"> = {}) =>
-      request<T>(path, { ...requestOptions, method: "PUT", body }),
-    patch: <T = unknown>(path: string, body?: unknown, requestOptions: Omit<BrixApiRequestOptions, "method" | "body"> = {}) =>
-      request<T>(path, { ...requestOptions, method: "PATCH", body }),
-    delete: <T = unknown>(path: string, requestOptions: Omit<BrixApiRequestOptions, "method" | "body"> = {}) =>
-      request<T>(path, { ...requestOptions, method: "DELETE" }),
-  };
-}
+  const get = <T = unknown>(path: string, requestOptions: Omit<BrixApiRequestOptions, "body" | "method"> = {}) =>
+    request<T>(path, { ...requestOptions, method: "GET" });
+
+  const post = <T = unknown>(
+    path: string,
+    body?: unknown,
+    requestOptions: Omit<BrixApiRequestOptions, "body" | "method"> = {},
+  ) => request<T>(path, { ...requestOptions, method: "POST", body });
+
+  const put = <T = unknown>(
+    path: string,
+    body?: unknown,
+    requestOptions: Omit<BrixApiRequestOptions, "body" | "method"> = {},
+  ) => request<T>(path, { ...requestOptions, method: "PUT", body });
+
+  const patch = <T = unknown>(
+    path: string,
+    body?: unknown,
+    requestOptions: Omit<BrixApiRequestOptions, "body" | "method"> = {},
+  ) => request<T>(path, { ...requestOptions, method: "PATCH", body });
+
+  const del = <T = unknown>(path: string, requestOptions: Omit<BrixApiRequestOptions, "body" | "method"> = {}) =>
+    request<T>(path, { ...requestOptions, method: "DELETE" });
+
+  return { request, get, post, put, patch, delete: del };
+};

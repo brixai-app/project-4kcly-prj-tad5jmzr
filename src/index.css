@@ -3,26 +3,26 @@
 @tailwind utilities;
 
 :root {
-  --color-bg: #F9F7F6;
-  --color-bg-rgb: 249, 247, 246;
-  --color-surface: #EFE9E3;
-  --color-surface-rgb: 239, 233, 227;
-  --color-surface-hover: #E5DDD5;
-  --color-surface-hover-rgb: 229, 221, 213;
-  --color-border: #CFC4BA;
-  --color-border-rgb: 207, 196, 186;
-  --color-text-primary: #211E1D;
-  --color-text-primary-rgb: 33, 30, 29;
-  --color-text-muted: #665F5B;
-  --color-text-muted-rgb: 102, 95, 91;
-  --color-accent: #8B0000;
-  --color-accent-rgb: 139, 0, 0;
-  --color-accent-hover: #680000;
-  --color-accent-hover-rgb: 104, 0, 0;
-  --color-accent-text: #ffffff;
-  --radius-theme: 4px;
-  --font-heading: 'Bodoni Moda', sans-serif;
-  --font-body: 'Lora', sans-serif;
+  --color-bg: #FFF8F0;
+  --color-bg-rgb: 255, 248, 240;
+  --color-surface: #FFFFFF;
+  --color-surface-rgb: 255, 255, 255;
+  --color-surface-hover: #FFF0E8;
+  --color-surface-hover-rgb: 255, 240, 232;
+  --color-border: #E8D8CA;
+  --color-border-rgb: 232, 216, 202;
+  --color-text-primary: #4A2F25;
+  --color-text-primary-rgb: 74, 47, 37;
+  --color-text-muted: #806A5D;
+  --color-text-muted-rgb: 128, 106, 93;
+  --color-accent: #FF6F61;
+  --color-accent-rgb: 255, 111, 97;
+  --color-accent-hover: #E9564A;
+  --color-accent-hover-rgb: 233, 86, 74;
+  --color-accent-text: #000000;
+  --radius-theme: 24px;
+  --font-heading: 'Outfit', sans-serif;
+  --font-body: 'Inter', sans-serif;
 }
 
 @layer base {
